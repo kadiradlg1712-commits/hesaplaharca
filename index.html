@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hesapharcaolsun</title>
+<style>
+:root{color-scheme:light;--bg:#eef3f0;--card:#fff;--ink:#14241c;--soft:#546a5f;--main:#17714d;--bad:#b3372f;--line:#cddbd3}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101915;--card:#19241f;--ink:#e5efe9;--soft:#9fb4a9;--main:#5cc397;--bad:#ff8a80;--line:#2e4138}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:2rem 1rem}
+h1{margin:0 0 1rem;color:var(--main)}
+h2{font-size:1.1rem;margin:0 0 .75rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem;margin-bottom:1rem}
+.ozet{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between}
+.ozet b{display:block;font-size:1.4rem}
+form{display:flex;flex-wrap:wrap;gap:.5rem}
+input,select,button{font:inherit;padding:.55rem;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);flex:1 1 8rem;min-width:0}
+button{background:var(--main);color:var(--card);border:0;font-weight:600;cursor:pointer}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;gap:.75rem;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--line)}
+li span:first-child{flex:1;overflow-wrap:anywhere}
+li button{flex:0;background:none;color:var(--bad)}
+progress{width:100%;height:1rem;accent-color:var(--main)}
+.soft{color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+  <h1>hesapharcaolsun</h1>
+
+  <section class="ozet">
+    <div>Gelir<b id="gelir"></b></div>
+    <div>Gider<b id="gider"></b></div>
+    <div>Kalan<b id="kalan"></b></div>
+  </section>
+
+  <section>
+    <h2>Gelir veya gider ekle</h2>
+    <form id="ekle">
+      <select id="tur" aria-label="Tür"><option value="gelir">Gelir</option><option value="gider">Gider</option></select>
+      <select id="kat" aria-label="Kategori"><option>Maaş</option><option>Burs / harçlık</option><option>Kira</option><option>Yemek</option><option>Ulaşım</option><option>Fatura</option><option>Eğlence</option><option>Diğer</option></select>
+      <input id="ad" placeholder="Açıklama" maxlength="60">
+      <input id="tutar" type="number" min="0.01" step="0.01" placeholder="Tutar (TL)" required>
+      <button>Ekle</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Birikim hedefi</h2>
+    <form id="hedefForm">
+      <input id="hedef" type="number" min="1" step="1" placeholder="Hedef (TL)" required>
+      <button>Hedefi kaydet</button>
+    </form>
+    <progress id="cubuk" max="100" value="0"></progress>
+    <p id="durum" class="soft"></p>
+  </section>
+
+  <section>
+    <h2>Kayıtlar</h2>
+    <ul id="liste"></ul>
+  </section>
+  <p class="soft">Veriler yalnızca bu tarayıcıda saklanır.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let veri = {kayitlar: [], hedef: 0};
+try { veri = JSON.parse(localStorage.getItem('hesapharca')) || veri; } catch (e) {}
+const tl = n => n.toLocaleString('tr-TR', {style: 'currency', currency: 'TRY'});
+
+function ciz() {
+  const topla = t => veri.kayitlar.filter(k => k.tur === t).reduce((a, k) => a + k.kurus, 0) / 100;
+  const gelir = topla('gelir'), gider = topla('gider'), kalan = gelir - gider;
+  $('gelir').textContent = tl(gelir);
+  $('gider').textContent = tl(gider);
+  $('kalan').textContent = tl(kalan);
+  $('kalan').style.color = kalan < 0 ? 'var(--bad)' : 'var(--main)';
+  const oran = veri.hedef ? Math.max(0, Math.min(100, kalan / veri.hedef * 100)) : 0;
+  $('cubuk').value = oran;
+  $('durum').textContent = veri.hedef ? `${tl(veri.hedef)} hedefinin %${Math.floor(oran)} kadarı tamam.` : 'Henüz hedef yok.';
+  $('liste').replaceChildren(...veri.kayitlar.map((k, i) => {
+    const li = document.createElement('li');
+    const ad = document.createElement('span');
+    const tutar = document.createElement('span');
+    const sil = document.createElement('button');
+    ad.textContent = k.kat + (k.ad ? ': ' + k.ad : '');
+    tutar.textContent = (k.tur === 'gider' ? '−' : '+') + tl(k.kurus / 100);
+    sil.textContent = 'Sil';
+    sil.onclick = () => { veri.kayitlar.splice(i, 1); kaydet(); };
+    li.append(ad, tutar, sil);
+    return li;
+  }));
+}
+function kaydet() {
+  try { localStorage.setItem('hesapharca', JSON.stringify(veri)); } catch (e) {}
+  ciz();
+}
+$('ekle').onsubmit = e => {
+  e.preventDefault();
+  veri.kayitlar.unshift({tur: $('tur').value, kat: $('kat').value, ad: $('ad').value.trim(), kurus: Math.round($('tutar').value * 100)});
+  $('ad').value = $('tutar').value = '';
+  kaydet();
+};
+$('hedefForm').onsubmit = e => {
+  e.preventDefault();
+  veri.hedef = Number($('hedef').value);
+  kaydet();
+};
+ciz();
+</script>
+</body>
+</html>
